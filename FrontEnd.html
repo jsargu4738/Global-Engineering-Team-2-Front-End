@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LearnLLM</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f3f5f4;
+      --surface: #fff;
+      --text: #1d2523;
+      --muted: #66736f;
+      --border: #b9c4c0;
+      --accent: #17614f;
+      --accent-hover: #104a3c;
+      --on-accent: #fff;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #141a18;
+      --surface: #1e2624;
+      --text: #e4ebe8;
+      --muted: #9aa8a3;
+      --border: #44524d;
+      --accent: #5cc4a5;
+      --accent-hover: #7dd6bb;
+      --on-accent: #10211c;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 2rem 1rem;
+      background: var(--bg);
+      color: var(--text);
+      font: 1rem/1.5 system-ui, "Segoe UI", sans-serif;
+    }
+
+    main {
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      gap: 1.5rem;
+    }
+
+    .field-label {
+      display: block;
+      margin-bottom: 0.4rem;
+      font-weight: 600;
+    }
+
+    #title, textarea, output {
+      display: block;
+      width: 100%;
+      padding: 0.75rem;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: var(--surface);
+      color: inherit;
+      font: inherit;
+    }
+
+    /* Editable title */
+    #title {
+      padding: 0.25rem 0.5rem;
+      border-color: transparent;
+      background: transparent;
+      font-size: 2rem;
+      font-weight: 700;
+      text-align: center;
+    }
+    #title:hover { border-color: var(--border); }
+
+    /* Light/dark switch */
+    .theme-switch {
+      justify-self: end;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      cursor: pointer;
+    }
+    #theme-toggle {
+      appearance: none;
+      position: relative;
+      width: 2.75rem;
+      height: 1.5rem;
+      margin: 0;
+      border-radius: 1rem;
+      background: var(--muted);
+      cursor: pointer;
+    }
+    #theme-toggle::before {
+      content: "";
+      position: absolute;
+      top: 0.2rem;
+      left: 0.2rem;
+      width: 1.1rem;
+      height: 1.1rem;
+      border-radius: 50%;
+      background: var(--surface);
+      transition: transform 0.15s;
+    }
+    #theme-toggle:checked { background: var(--accent); }
+    #theme-toggle:checked::before { transform: translateX(1.25rem); }
+
+    #prompt { min-height: 7rem; resize: vertical; }
+
+    #output {
+      min-height: 14rem;
+      white-space: pre-wrap;      /* keeps the model's line breaks */
+      overflow-wrap: anywhere;
+    }
+    #output:empty::before {
+      content: "The response will appear here.";
+      color: var(--muted);
+    }
+
+    button {
+      margin-top: 0.75rem;
+      padding: 0.6rem 1.5rem;
+      border: 0;
+      border-radius: 6px;
+      background: var(--accent);
+      color: var(--on-accent);
+      font: inherit;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.6; cursor: wait; }
+
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <main>
+    <label class="theme-switch">
+      Dark mode
+      <input id="theme-toggle" type="checkbox" role="switch">
+    </label>
+
+    <input id="title" type="text" value="LearnLLM" aria-label="Title">
+
+    <form id="chat-form">
+      <label class="field-label" for="prompt">Input</label>
+      <textarea id="prompt" name="prompt" placeholder="Type your question" required></textarea>
+      <button id="send" type="submit">Send</button>
+    </form>
+
+    <section>
+      <label class="field-label" for="output">Output</label>
+      <output id="output" for="prompt"></output>
+    </section>
+  </main>
+
+  <script>
+    // BACKEND: change this function to match your teammate's code.
+    // It receives the prompt and must return the response text.
+    async function askLLM(prompt) {
+      const res = await fetch("http://localhost:8000/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt })
+      });
+      if (!res.ok) throw new Error("Backend returned status " + res.status);
+      const data = await res.json();
+      return data.response;
+    }
+
+    // Light/dark mode: use the saved choice, or the computer's setting
+    const toggle = document.getElementById("theme-toggle");
+
+    function setTheme(theme) {
+      document.documentElement.dataset.theme = theme;
+      toggle.checked = theme === "dark";
+    }
+
+    const systemDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    setTheme(localStorage.getItem("theme") || (systemDark ? "dark" : "light"));
+
+    toggle.addEventListener("change", () => {
+      const theme = toggle.checked ? "dark" : "light";
+      setTheme(theme);
+      localStorage.setItem("theme", theme);
+    });
+
+    // Sending a prompt
+    const form = document.getElementById("chat-form");
+    const promptBox = document.getElementById("prompt");
+    const output = document.getElementById("output");
+    const send = document.getElementById("send");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      send.disabled = true;
+      output.textContent = "Thinking...";
+      try {
+        output.textContent = await askLLM(promptBox.value);
+      } catch (err) {
+        output.textContent = "Could not get a response: " + err.message;
+      } finally {
+        send.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
